@@ -39,5 +39,8 @@ dist-ssr/
 *.sln
 *.sw?
 
+# Netlify
+.netlify
+
 # OS files
 Thumbs.db
