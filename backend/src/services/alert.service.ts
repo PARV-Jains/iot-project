@@ -1,124 +1,160 @@
-import { Alert } from '../models/Alert.js';
+import { Alert, AlertType, IAlert } from '../models/Alert.js';
 import Shipment from '../models/Shipment.js';
+import { MotionAnalysisResult } from './motion.service.js';
+
+interface AlertCandidate {
+  alertType: AlertType;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  message: string;
+  readingValue: number;
+  thresholdLimit: number;
+}
+
+async function upsertActiveAlert(
+  shipmentId: string,
+  deviceId: string,
+  candidate: AlertCandidate,
+  aiRecommendation?: string
+): Promise<IAlert> {
+  const existingAlert = await Alert.findOne({
+    shipmentId,
+    deviceId,
+    alertType: candidate.alertType,
+    status: 'ACTIVE',
+  }).sort({ createdAt: -1 });
+
+  if (existingAlert) {
+    existingAlert.readingValue = candidate.readingValue;
+    existingAlert.thresholdLimit = candidate.thresholdLimit;
+    existingAlert.severity = candidate.severity;
+    existingAlert.message = candidate.message;
+    if (aiRecommendation) {
+      existingAlert.aiRecommendation = aiRecommendation;
+    }
+    await existingAlert.save();
+    return existingAlert;
+  }
+
+  const newAlert = await Alert.create({
+    shipmentId,
+    deviceId,
+    alertType: candidate.alertType,
+    severity: candidate.severity,
+    message: candidate.message,
+    aiRecommendation,
+    readingValue: candidate.readingValue,
+    thresholdLimit: candidate.thresholdLimit,
+    status: 'ACTIVE',
+  });
+
+  console.log(
+    `[Alert] ${candidate.severity} ${candidate.alertType} alert created for shipment: ${shipmentId}`
+  );
+  return newAlert;
+}
 
 export const evaluateTelemetryAlerts = async (
   deviceId: string,
   shipmentId: string,
   temperature: number,
-  humidity?: number
-) => {
+  humidity?: number,
+  motionAnalysis?: MotionAnalysisResult
+): Promise<IAlert | null> => {
+  const allAlerts = await evaluateAllTelemetryAlerts(
+    deviceId,
+    shipmentId,
+    temperature,
+    humidity,
+    motionAnalysis
+  );
+  return allAlerts[0] || null;
+};
+
+export const evaluateAllTelemetryAlerts = async (
+  deviceId: string,
+  shipmentId: string,
+  temperature: number,
+  humidity?: number,
+  motionAnalysis?: MotionAnalysisResult
+): Promise<IAlert[]> => {
   try {
-    // 1. Find shipment using the correct field
     const shipment = await Shipment.findOne({ shipmentId });
 
-    if (!shipment) {
-      console.warn(
-        `[Alert] Shipment not found for shipmentId: ${shipmentId}`
-      );
-      return null;
-    }
-
-    // 2. Get shipment temperature thresholds
     const {
       minTemp = 2.0,
       maxTemp = 8.0,
-    } = shipment.thresholds || {};
+      maxHumidity = 85.0,
+    } = shipment?.thresholds || {};
 
-    let alertTriggered = false;
+    const cargoLabel = shipment?.cargoType || shipment?.cargo || 'Cold-Chain Cargo';
+    const candidates: AlertCandidate[] = [];
 
-    let alertType: 'TEMP_EXCEEDED' | 'TEMP_TOO_LOW' =
-      'TEMP_EXCEEDED';
-
-    let thresholdLimit = maxTemp;
-
-    let severity: 'HIGH' | 'CRITICAL' = 'HIGH';
-
-    // 3. Check upper temperature limit
     if (temperature > maxTemp) {
-      alertTriggered = true;
-
-      alertType = 'TEMP_EXCEEDED';
-
-      thresholdLimit = maxTemp;
-
-      severity =
-        temperature > maxTemp + 5
-          ? 'CRITICAL'
-          : 'HIGH';
+      const severity = temperature > maxTemp + 5 ? 'CRITICAL' : 'HIGH';
+      candidates.push({
+        alertType: 'TEMP_EXCEEDED',
+        severity,
+        message: `${cargoLabel} temperature exceeded safe limit! Current: ${temperature}°C (Allowed: ${minTemp}°C - ${maxTemp}°C)`,
+        readingValue: temperature,
+        thresholdLimit: maxTemp,
+      });
+    } else if (temperature < minTemp) {
+      const severity = temperature < minTemp - 3 ? 'CRITICAL' : 'HIGH';
+      candidates.push({
+        alertType: 'TEMP_TOO_LOW',
+        severity,
+        message: `${cargoLabel} temperature dropped below safe limit! Current: ${temperature}°C (Allowed: ${minTemp}°C - ${maxTemp}°C)`,
+        readingValue: temperature,
+        thresholdLimit: minTemp,
+      });
     }
 
-    // 4. Check lower temperature limit
-    else if (temperature < minTemp) {
-      alertTriggered = true;
-
-      alertType = 'TEMP_TOO_LOW';
-
-      thresholdLimit = minTemp;
-
-      severity =
-        temperature < minTemp - 3
-          ? 'CRITICAL'
-          : 'HIGH';
+    if (humidity !== undefined && humidity > maxHumidity) {
+      candidates.push({
+        alertType: 'HUMIDITY_BREACH',
+        severity: humidity > maxHumidity + 10 ? 'CRITICAL' : 'HIGH',
+        message: `${cargoLabel} humidity breach! Current: ${humidity}% (Max allowed: ${maxHumidity}%)`,
+        readingValue: humidity,
+        thresholdLimit: maxHumidity,
+      });
     }
 
-    // 5. No temperature breach
-    if (!alertTriggered) {
-      return null;
+    if (motionAnalysis?.isAnomaly && motionAnalysis.anomalyType !== 'NONE') {
+      const isCriticalMotion =
+        motionAnalysis.anomalyType === 'SHOCK_IMPACT' ||
+        motionAnalysis.anomalyType === 'DOOR_OPEN';
+      candidates.push({
+        alertType: motionAnalysis.anomalyType,
+        severity: isCriticalMotion ? 'CRITICAL' : 'HIGH',
+        message: `${cargoLabel} motion alert: ${motionAnalysis.summary}`,
+        readingValue: motionAnalysis.readingValue,
+        thresholdLimit: motionAnalysis.thresholdLimit,
+      });
     }
 
-    // 6. Prevent duplicate active alerts
-    const existingAlert = await Alert.findOne({
-      shipmentId,
-      deviceId,
-      alertType,
-      status: 'ACTIVE',
-    }).sort({ createdAt: -1 });
-
-    // If an active alert of the same type already exists,
-    // update it instead of creating unlimited alerts
-    if (existingAlert) {
-      existingAlert.readingValue = temperature;
-      existingAlert.thresholdLimit = thresholdLimit;
-      existingAlert.severity = severity;
-
-      await existingAlert.save();
-
-      return existingAlert;
+    if (candidates.length === 0) {
+      return [];
     }
 
-    // 7. Create alert message
-    const message =
-      `Temperature breach detected! Current: ${temperature}°C ` +
-      `(Allowed range: ${minTemp}°C - ${maxTemp}°C)`;
+    const savedAlerts: IAlert[] = [];
+    for (const candidate of candidates) {
+      const alertDoc = await upsertActiveAlert(
+        shipmentId,
+        deviceId,
+        candidate,
+        shipment?.aiRecommendation
+      );
+      savedAlerts.push(alertDoc);
+    }
 
-    // 8. Create new alert
-    const newAlert = await Alert.create({
-      shipmentId,
-      deviceId,
-      alertType,
-      severity,
-      message,
-      readingValue: temperature,
-      thresholdLimit,
-      status: 'ACTIVE',
-    });
+    if (shipment && savedAlerts.some((a) => a.severity === 'CRITICAL')) {
+      shipment.status = 'CRITICAL';
+      await shipment.save();
+    }
 
-    // 9. Mark shipment as CRITICAL
-    shipment.status = 'CRITICAL';
-
-    await shipment.save();
-
-    console.log(
-      `[Alert] ${severity} alert created for shipment: ${shipmentId}`
-    );
-
-    return newAlert;
+    return savedAlerts;
   } catch (error) {
-    console.error(
-      '[Alert Service Error]',
-      error
-    );
-
-    return null;
+    console.error('[Alert Service Error]', error);
+    return [];
   }
 };

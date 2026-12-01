@@ -7,7 +7,20 @@ import {
   Thermometer,
 } from "lucide-react";
 
-export function PriorityInsight() {
+export function PriorityInsight({ urgentAlert }: { urgentAlert?: any }) {
+  const severity = urgentAlert?.severity || "High Risk";
+  const shipmentId = urgentAlert?.shipmentId || "CHL-001";
+  const title =
+    urgentAlert?.title ||
+    "Temperature trend indicates an elevated spoilage risk.";
+  const route = urgentAlert?.route || "Indore Transit Hub";
+  const currentTemp = urgentAlert?.currentTemp ?? 8.6;
+  const threshold = urgentAlert?.threshold ?? 8.0;
+  const spoilageRisk = urgentAlert?.spoilageRisk || "78%";
+  const recommendedAction =
+    urgentAlert?.recommendedAction ||
+    "Inspect refrigeration system immediately.";
+
   return (
     <section className="border-b border-border">
       <div className="mx-auto max-w-7xl px-6 py-16 lg:px-8">
@@ -47,21 +60,22 @@ export function PriorityInsight() {
                 <div>
                   <div className="mb-3 flex flex-wrap items-center gap-3">
                     <span className="rounded-full bg-red-500/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-red-500">
-                      High Risk
+                      {severity}
                     </span>
 
                     <span className="text-sm text-muted-foreground">
-                      Shipment CHL-001
+                      Shipment {shipmentId}
                     </span>
                   </div>
 
                   <h3 className="max-w-2xl text-xl font-bold leading-tight text-foreground sm:text-2xl">
-                    Temperature trend indicates an elevated spoilage risk.
+                    {title}
                   </h3>
 
                   <p className="mt-3 max-w-2xl leading-7 text-muted-foreground">
-                    AI detected a sustained temperature increase that could
-                    impact product quality if the current trend continues.
+                    {urgentAlert?.motionStatus
+                      ? `Live motion state: ${urgentAlert.motionStatus}. Cargo: ${urgentAlert.cargoType || "Perishable"}.`
+                      : "AI detected a sustained temperature increase that could impact product quality if the current trend continues."}
                   </p>
                 </div>
               </div>
@@ -73,7 +87,7 @@ export function PriorityInsight() {
                 </p>
 
                 <p className="mt-1 text-3xl font-bold text-red-500">
-                  78%
+                  {spoilageRisk}
                 </p>
               </div>
             </div>
@@ -84,24 +98,24 @@ export function PriorityInsight() {
             <InsightDetail
               icon={<Thermometer className="h-5 w-5" />}
               label="Temperature"
-              value="8.6°C"
-              description="Target range: 2–8°C"
+              value={`${currentTemp}°C`}
+              description={`Max safe limit: ${threshold}°C`}
               color="text-red-500"
             />
 
             <InsightDetail
               icon={<MapPin className="h-5 w-5" />}
-              label="Location"
-              value="Indore Transit Hub"
+              label="Location / Route"
+              value={route}
               description="En route to destination"
               color="text-emerald-500"
             />
 
             <InsightDetail
               icon={<BrainCircuit className="h-5 w-5" />}
-              label="AI Confidence"
-              value="94%"
-              description="Based on sensor trend analysis"
+              label="Motion / AI Confidence"
+              value={urgentAlert?.motionStatus || "94%"}
+              description="Based on SHT40 + LIS3DH telemetry"
               color="text-violet-500"
             />
           </div>
@@ -111,7 +125,7 @@ export function PriorityInsight() {
             <p className="text-sm text-muted-foreground">
               Recommended action:
               <span className="ml-1 font-medium text-foreground">
-                Inspect refrigeration system immediately.
+                {recommendedAction}
               </span>
             </p>
 

@@ -399,8 +399,9 @@ export default function RiskSpoilageIntelligence() {
 
   // 1. Main polling loop for dashboard telemetry
   useEffect(() => {
+    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
     const fetchRiskData = () => {
-      fetch("http://localhost:5000/api/v1/analytics/risk-spoilage")
+      fetch(`${apiBase}/api/v1/analytics/risk-spoilage`)
         .then((res) => res.json())
         .then((res) => {
           if (res.success && res.data) {
@@ -425,8 +426,9 @@ export default function RiskSpoilageIntelligence() {
   // 2. Fetch specific breakdown data dynamically whenever selectedId changes
   useEffect(() => {
     if (!selectedId) return;
+    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-    fetch(`http://localhost:5000/api/v1/analytics/risk-breakdown/${selectedId}`)
+    fetch(`${apiBase}/api/v1/analytics/risk-breakdown/${selectedId}`)
       .then((res) => res.json())
       .then((res) => {
         if (res.success && res.data) {
@@ -439,11 +441,12 @@ export default function RiskSpoilageIntelligence() {
   // 3. Fetch Gemini AI actions dynamically whenever selectedId changes
   useEffect(() => {
     if (!selectedId) return;
+    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
     setActionLoading(true);
     setActionData(null);
 
-    fetch(`http://localhost:5000/api/v1/analytics/recommended-actions/${selectedId}`)
+    fetch(`${apiBase}/api/v1/analytics/recommended-actions/${selectedId}`)
       .then((res) => res.json())
       .then((res) => {
         if (res.success && res.data) {

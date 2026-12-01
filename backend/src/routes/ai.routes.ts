@@ -1,36 +1,39 @@
 import { Router } from 'express';
-import Shipment from '../models/Shipment.js';
-import { Telemetry } from '../models/Telemetry.js';
-import { analyzeShipmentRisk } from '../services/ai.service.js';
-import { getAIInsightsData } from '../controllers/ai.controller.js';
+import {
+  analyzeSingleShipment,
+  generateRecommendationOnDemand,
+  getAIInsightsData,
+  handlePredictRouteHazards,
+  listRecommendations,
+  triggerAlertFromRecommendation,
+  updateRecommendationStatus,
+} from '../controllers/ai.controller.js';
 
 const router = Router();
 
-// GET /api/v1/ai-insights (Powers AIInsightsPage.tsx)
+// GET /api/v1/ai-insights or /api/v1/ai (Powers AIInsightsPage.tsx)
 router.get('/', getAIInsightsData);
 
-// GET /api/v1/ai-insights/analyze/:shipmentId (Single shipment analysis)
-router.get('/analyze/:shipmentId', async (req, res) => {
-  try {
-    const { shipmentId } = req.params;
-    const shipment = await Shipment.findOne({ shipmentId });
-    const telemetry = await Telemetry.findOne({ shipmentId }).sort({ timestamp: -1 });
+// GET /api/v1/ai/analyze/:shipmentId (Single shipment AI + motion risk analysis)
+router.get('/analyze/:shipmentId', analyzeSingleShipment);
 
-    if (!shipment || !telemetry) {
-      return res.status(404).json({ success: false, message: 'Shipment data not found' });
-    }
+// POST /api/v1/ai/recommend (On-demand AI recommendation engine for any cargo/telemetry)
+router.post('/recommend', generateRecommendationOnDemand);
 
-    const aiAnalysis = await analyzeShipmentRisk({
-      shipmentId,
-      temperature: telemetry.temperature,
-      humidity: telemetry.humidity,
-      maxTemp: shipment.thresholds.maxTemp,
-    });
+// GET /api/v1/ai/recommendations (List stored AI recommendations)
+router.get('/recommendations', listRecommendations);
+router.get('/recommendations/:shipmentId', listRecommendations);
 
-    res.status(200).json({ success: true, data: aiAnalysis });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
+// PATCH /api/v1/ai/recommendations/:id/status (Acknowledge / start plan / resolve)
+router.patch('/recommendations/:id/status', updateRecommendationStatus);
+
+// POST /api/v1/ai/recommendations/:id/trigger-alert (Alert button -> creates Alert + SMS/WhatsApp/Email dispatch)
+router.post('/recommendations/:id/trigger-alert', triggerAlertFromRecommendation);
+
+// POST /api/v1/ai/trigger-alert (Trigger alert for latest recommendation of a shipment)
+router.post('/trigger-alert', triggerAlertFromRecommendation);
+
+// POST /api/v1/ai/predict-route-hazards (Used by DriverMapDashboard.tsx)
+router.post('/predict-route-hazards', handlePredictRouteHazards);
 
 export default router;

@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AIInsightsHero } from "@/components/chillchain/ai-insights/AIInsightsHero";
-
+import { LiveAIConsole } from "@/components/chillchain/ai-insights/LiveAIConsole";
 import { PredictiveRisk } from "@/components/chillchain/ai-insights/PredictiveRisk";
 import { RootCauseAnalysis } from "@/components/chillchain/ai-insights/RootCauseAnalysis";
 import { AIRecommendation } from "@/components/chillchain/ai-insights/AIRecommendation";
@@ -16,14 +17,20 @@ export const Route = createFileRoute("/ai-insights")({
 });
 
 function AIInsightsRoute() {
+  const [insightsData, setInsightsData] = useState<any>(null);
+
   return (
     <main className="min-h-screen">
       <AIInsightsHero />
-      <PriorityInsight />
+      <LiveAIConsole onInsightsLoaded={setInsightsData} />
+      <PriorityInsight urgentAlert={insightsData?.urgentAlert} />
       <InsightFeed />
       <PredictiveRisk />
       <RootCauseAnalysis />
-      <AIRecommendation />
+      <AIRecommendation
+        actionPlan={insightsData?.actionPlan}
+        confidence={insightsData?.confidenceScore?.overallConfidence}
+      />
       <ConfidenceSection />
       <AIActivity />
       <ExplainableAI />

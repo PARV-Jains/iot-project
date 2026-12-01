@@ -140,9 +140,29 @@ function getAlertTitle(
   }
 
   if (
-    type === "HUMIDITY_EXCEEDED"
+    type === "HUMIDITY_EXCEEDED" ||
+    type === "HUMIDITY_BREACH"
   ) {
     return "Humidity Warning";
+  }
+
+  if (type === "SHOCK_IMPACT") {
+    return "Shock Impact Alert";
+  }
+
+  if (type === "DOOR_OPEN") {
+    return "Container Door Open";
+  }
+
+  if (type === "TILT_ANOMALY") {
+    return "Tilt Anomaly";
+  }
+
+  if (
+    type === "EXCESSIVE_VIBRATION" ||
+    type === "MOTION_DETECTED"
+  ) {
+    return "Motion / Vibration Alert";
   }
 
   if (
@@ -154,6 +174,9 @@ function getAlertTitle(
   return "Cold Chain Alert";
 }
 
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 export function AlertCenter({
   liveAlert,
 }: AlertCenterProps) {
@@ -162,6 +185,32 @@ export function AlertCenter({
 
   const [visible, setVisible] =
     useState(1);
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/v1/alerts`)
+      .then((res) => res.json())
+      .then((resData) => {
+        if (resData.success && Array.isArray(resData.data)) {
+          const mapped: LiveAlert[] = resData.data.slice(0, 10).map((a: any) => ({
+            id: a._id || a.id || `${Date.now()}-${Math.random()}`,
+            title: getAlertTitle(a.alertType),
+            shipment: a.shipmentId,
+            detail: a.aiRecommendation
+              ? `${a.message} — AI Rec: ${a.aiRecommendation}`
+              : a.message,
+            time: a.timestamp
+              ? new Date(a.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+              : "Active",
+            level: getRiskLevel(a.severity),
+          }));
+          if (mapped.length > 0) {
+            setLiveAlerts(mapped);
+            setVisible((v) => Math.max(v, mapped.length));
+          }
+        }
+      })
+      .catch((err) => console.error("Alert fetch error:", err));
+  }, []);
 
   /*
    * Convert incoming live socket alert

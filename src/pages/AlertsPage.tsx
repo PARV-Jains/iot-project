@@ -1,164 +1,277 @@
-// import React, { useState, useEffect } from 'react';
-// import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  BellRing,
+  CheckCircle2,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { socket } from "@/services/socket";
 
-// interface CargoConfig {
-//   name: string;
-//   minTemp: number;
-//   maxTemp: number;
-//   unitCost: number; // e.g. Rs 500 per packet/box
-//   minTimeLimitMins: number; // Max tolerable excursion time before damage occurs
-// }
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-// const CARGO_TYPES: Record<string, CargoConfig> = {
-//   IceCream: { name: 'Ice Cream', minTemp: -18, maxTemp: -10, unitCost: 500, minTimeLimitMins: 15 },
-//   Milk: { name: 'Milk', minTemp: 2, maxTemp: 8, unitCost: 60, minTimeLimitMins: 30 },
-//   Vegetables: { name: 'Vegetables', minTemp: 4, maxTemp: 12, unitCost: 120, minTimeLimitMins: 60 },
-// };
+interface AlertRecord {
+  _id: string;
+  shipmentId: string;
+  deviceId: string;
+  alertType: string;
+  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  message: string;
+  aiRecommendation?: string;
+  readingValue: number;
+  thresholdLimit: number;
+  status: "ACTIVE" | "RESOLVED";
+  dispatched?: boolean;
+  dispatchedChannels?: string[];
+  timestamp: string;
+}
 
-// export function AlertsPage() {
-//   const [selectedCargo, setSelectedCargo] = useState<string>('IceCream');
-//   const [currentTemp, setCurrentTemp] = useState<number>(-8); // Example initial temp above max
-//   const [packageCount, setPackageCount] = useState<number>(100);
-  
-//   // Logic tracking states
-//   const [excursionMins, setExcursionMins] = useState<number>(0);
-//   const [flag, setFlag] = useState<boolean>(false);
-//   const [damagedUnits, setDamagedUnits] = useState<number>(0);
+export function AlertsPage() {
+  const [alerts, setAlerts] = useState<AlertRecord[]>([]);
+  const [filterStatus, setFilterStatus] = useState<"ALL" | "ACTIVE" | "RESOLVED">("ALL");
+  const [loading, setLoading] = useState(true);
+  const [dispatchMsg, setDispatchMsg] = useState<string | null>(null);
 
-//   const cargo = CARGO_TYPES[selectedCargo];
+  const fetchAlerts = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/alerts?status=${filterStatus}`);
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setAlerts(json.data);
+      }
+    } catch (err) {
+      console.error("Failed to load alerts:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [filterStatus]);
 
-//   // Logic calculation loop
-//   useEffect(() => {
-//     let interval: NodeJS.Timeout;
+  useEffect(() => {
+    setLoading(true);
+    fetchAlerts();
+  }, [fetchAlerts]);
 
-//     if (currentTemp > cargo.maxTemp) {
-//       interval = setInterval(() => {
-//         setExcursionMins((prevMins) => {
-//           const updatedMins = prevMins + 1;
+  useEffect(() => {
+    if (!socket.connected) socket.connect();
+    const onAlert = () => fetchAlerts();
+    socket.on("alert_triggered", onAlert);
+    return () => {
+      socket.off("alert_triggered", onAlert);
+    };
+  }, [fetchAlerts]);
 
-//           // Check if excursion time exceeds threshold limits
-//           if (updatedMins > cargo.minTimeLimitMins) {
-//             setFlag(true);
-//             setDamagedUnits(packageCount); // Total package damage
-//           }
-//           return updatedMins;
-//         });
-//       }, 1000); // 1 sec represents 1 minute in real-time simulation
-//     } else {
-//       // Temp back to safe zone
-//       if (flag) {
-//         // Flag remains true to log total excursion time during breach
-//       }
-//     }
+  const handleResolve = async (id: string) => {
+    try {
+      await fetch(`${API_BASE_URL}/api/v1/alerts/${id}/resolve`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resolvedBy: "Web Operator" }),
+      });
+      await fetchAlerts();
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
-//     return () => clearInterval(interval);
-//   }, [currentTemp, selectedCargo, cargo, packageCount, flag]);
+  const handleDispatch = async (alertItem: AlertRecord) => {
+    setDispatchMsg(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/alerts/dispatch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentId: alertItem.shipmentId,
+          channels: ["IN_APP", "SMS", "WHATSAPP", "EMAIL"],
+          customMessage: alertItem.aiRecommendation
+            ? `${alertItem.message} | AI Action: ${alertItem.aiRecommendation}`
+            : alertItem.message,
+          triggeredBy: "Alerts Page Operator",
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setDispatchMsg(
+          `Alert broadcast for ${alertItem.shipmentId}: "${json.data?.formattedAlertText}"`
+        );
+        await fetchAlerts();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
-//   // Financial calculations
-//   const totalFinancialRisk = packageCount * cargo.unitCost;
-//   const actualIncurredLoss = damagedUnits * cargo.unitCost;
+  const activeCount = alerts.filter((a) => a.status === "ACTIVE").length;
+  const criticalCount = alerts.filter(
+    (a) => a.status === "ACTIVE" && a.severity === "CRITICAL"
+  ).length;
 
-//   return (
-//     <div className="p-6 max-w-5xl mx-auto space-y-6">
-//       <h1 className="text-3xl font-bold tracking-tight">🚨 Risk & Spoilage Alert Center</h1>
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 px-6 py-10">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            Cold-Chain & Motion Alert Center
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Live temperature, humidity, shock, tilt, and door-open alerts with AI prevention recommendations.
+          </p>
+        </div>
 
-//       {/* Cargo & Simulation Selection */}
-//       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-//         <Card>
-//           <CardHeader><CardTitle>1. Select Commodity</CardTitle></CardHeader>
-//           <CardContent className="space-y-3">
-//             <select 
-//               value={selectedCargo} 
-//               onChange={(e) => {
-//                 setSelectedCargo(e.target.value);
-//                 setExcursionMins(0);
-//                 setFlag(false);
-//                 setDamagedUnits(0);
-//               }}
-//               className="w-full p-2 border rounded bg-background"
-//             >
-//               <option value="IceCream">Ice Cream (Cost: ₹500 / unit)</option>
-//               <option value="Milk">Milk (Cost: ₹60 / unit)</option>
-//               <option value="Vegetables">Vegetables (Cost: ₹120 / unit)</option>
-//             </select>
-//             <p className="text-sm text-muted-foreground">
-//               Safe Zone: {cargo.minTemp}°C to {cargo.maxTemp}°C
-//             </p>
-//           </CardContent>
-//         </Card>
+        <div className="flex items-center gap-2">
+          {(["ALL", "ACTIVE", "RESOLVED"] as const).map((status) => (
+            <button
+              key={status}
+              type="button"
+              onClick={() => setFilterStatus(status)}
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                filterStatus === status
+                  ? "bg-foreground text-background"
+                  : "border border-border bg-card text-foreground hover:bg-muted"
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={fetchAlerts}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
+      </div>
 
-//         <Card>
-//           <CardHeader><CardTitle>2. Adjust Sensor Temperature</CardTitle></CardHeader>
-//           <CardContent className="space-y-3">
-//             <input 
-//               type="number" 
-//               value={currentTemp} 
-//               onChange={(e) => setCurrentTemp(parseFloat(e.target.value))}
-//               className="w-full p-2 border rounded bg-background"
-//             />
-//             <p className="text-sm text-muted-foreground">
-//               Current Reading: <span className={currentTemp > cargo.maxTemp ? "text-red-500 font-bold" : "text-green-500 font-bold"}>{currentTemp}°C</span>
-//             </p>
-//           </CardContent>
-//         </Card>
+      {dispatchMsg && (
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">
+          {dispatchMsg}
+        </div>
+      )}
 
-//         <Card>
-//           <CardHeader><CardTitle>3. Cargo Volume</CardTitle></CardHeader>
-//           <CardContent className="space-y-3">
-//             <input 
-//               type="number" 
-//               value={packageCount} 
-//               onChange={(e) => setPackageCount(parseInt(e.target.value) || 0)}
-//               className="w-full p-2 border rounded bg-background"
-//             />
-//             <p className="text-sm text-muted-foreground">Total Units in Transit</p>
-//           </CardContent>
-//         </Card>
-//       </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Total Listed</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{alerts.length}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Active Alerts</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold text-amber-600">{activeCount}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">Critical Active</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold text-red-600">{criticalCount}</p>
+          </CardContent>
+        </Card>
+      </div>
 
-//       {/* Alert Banner / Warning Output */}
-//       {currentTemp > cargo.maxTemp && (
-//         <div className={`p-4 rounded-lg border ${flag ? "bg-red-500/10 border-red-500" : "bg-amber-500/10 border-amber-500"}`}>
-//           <h2 className="text-xl font-bold flex items-center gap-2">
-//             {flag ? "❌ CARGO HARMFUL & SPOILED" : "⚠️ WARNING: Temperature Threshold Breached!"}
-//           </h2>
-//           <p className="mt-1">
-//             Product temperature ({currentTemp}°C) is exceeding maximum limit ({cargo.maxTemp}°C).
-//           </p>
-//           <p className="font-mono mt-2 text-sm">
-//             Continuous Excursion Duration: <span className="font-bold">{excursionMins} minutes</span> (Max threshold: {cargo.minTimeLimitMins} mins)
-//           </p>
-//         </div>
-//       )}
+      {alerts.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500" />
+            <p className="mt-3 font-semibold text-foreground">No alerts in this view</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Trigger a dummy scenario on the AI Insights page to generate live thermal or motion alerts.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {alerts.map((alert) => {
+            const isCritical = alert.severity === "CRITICAL";
+            return (
+              <Card
+                key={alert._id}
+                className={
+                  alert.status === "RESOLVED"
+                    ? "opacity-70"
+                    : isCritical
+                      ? "border-red-500/40"
+                      : "border-amber-500/40"
+                }
+              >
+                <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isCritical ? (
+                        <ShieldAlert className="h-4 w-4 text-red-500" />
+                      ) : (
+                        <AlertTriangle className="h-4 w-4 text-amber-500" />
+                      )}
+                      <span className="text-sm font-bold text-foreground">
+                        {alert.alertType}
+                      </span>
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold">
+                        {alert.shipmentId} · {alert.deviceId}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          alert.status === "RESOLVED"
+                            ? "bg-emerald-500/15 text-emerald-600"
+                            : isCritical
+                              ? "bg-red-500/15 text-red-600"
+                              : "bg-amber-500/15 text-amber-600"
+                        }`}
+                      >
+                        {alert.severity} · {alert.status}
+                      </span>
+                    </div>
 
-//       {/* Financial Loss Breakdown */}
-//       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-//         <Card className="border-amber-500/50">
-//           <CardHeader>
-//             <CardTitle className="text-amber-500"> Projected Loss (If Not Fixed)</CardTitle>
-//           </CardHeader>
-//           <CardContent>
-//             <p className="text-3xl font-extrabold">₹{totalFinancialRisk.toLocaleString()}</p>
-//             <p className="text-sm text-muted-foreground mt-2">
-//               If temperature isn't lowered immediately, you will lose all {packageCount} packages @ ₹{cargo.unitCost}/unit.
-//             </p>
-//           </CardContent>
-//         </Card>
+                    <p className="text-sm text-foreground">{alert.message}</p>
 
-//         <Card className="border-red-500/50">
-//           <CardHeader>
-//             <CardTitle className="text-red-500"> Actual Incurred Loss</CardTitle>
-//           </CardHeader>
-//           <CardContent>
-//             <p className="text-3xl font-extrabold text-red-500">₹{actualIncurredLoss.toLocaleString()}</p>
-//             <p className="text-sm text-muted-foreground mt-2">
-//               {flag 
-//                 ? `Damage recorded! Total excursion time crossed ${cargo.minTimeLimitMins} mins limit. Time counter stopped.` 
-//                 : "No permanent damage incurred yet. Adjust cooling to avoid loss."}
-//             </p>
-//           </CardContent>
-//         </Card>
-//       </div>
-//     </div>
-//   );
-// }
+                    {alert.aiRecommendation && (
+                      <p className="flex items-start gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          <strong>AI Prevention:</strong> {alert.aiRecommendation}
+                        </span>
+                      </p>
+                    )}
+
+                    <p className="text-[11px] text-muted-foreground">
+                      Reading: {alert.readingValue} (Limit: {alert.thresholdLimit}) ·{" "}
+                      {new Date(alert.timestamp).toLocaleString()}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDispatch(alert)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                    >
+                      <BellRing className="h-3.5 w-3.5" />
+                      Trigger Alert
+                    </button>
+                    {alert.status === "ACTIVE" && (
+                      <button
+                        type="button"
+                        onClick={() => handleResolve(alert._id)}
+                        className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+                      >
+                        Resolve
+                      </button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

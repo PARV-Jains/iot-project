@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { motion, useAnimation, easeOut, AnimatePresence } from "framer-motion";
 import {
   Thermometer,
   Droplets,
-  Clock,
+  Activity,
   Wrench,
   Sparkles,
   ArrowRight,
@@ -12,7 +13,7 @@ import {
   BrainCircuit,
 } from "lucide-react";
 
-const API_BASE_URL = "http://localhost:5000";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const toneStyles = {
   critical: {
@@ -198,10 +199,18 @@ function RiskGauge({ score }: { score: number }) {
   );
 }
 
-export default function AIRiskAssessment({ selectedShipmentId = "CG-10490" }: { selectedShipmentId?: string }) {
+export default function AIRiskAssessment({
+  selectedShipmentId = "CG-10490",
+  liveTelemetry,
+}: {
+  selectedShipmentId?: string;
+  liveTelemetry?: any;
+}) {
   const controls = useAnimation();
   const timestamp = useLiveTimestamp();
   const analysisStatus = useAnalysisStatus();
+
+  const activeShipmentId = liveTelemetry?.shipmentId || selectedShipmentId;
 
   // Dynamic AI State
   const [aiData, setAiData] = useState<any>(null);
@@ -209,10 +218,10 @@ export default function AIRiskAssessment({ selectedShipmentId = "CG-10490" }: { 
 
   // Fetch real-time AI Insights from Node.js backend
   useEffect(() => {
-    if (!selectedShipmentId) return;
+    if (!activeShipmentId) return;
 
     setLoading(true);
-    fetch(`${API_BASE_URL}/api/v1/ai/analyze/${selectedShipmentId}`)
+    fetch(`${API_BASE_URL}/api/v1/ai/analyze/${activeShipmentId}`)
       .then((res) => res.json())
       .then((resData) => {
         if (resData.success) {
@@ -221,40 +230,59 @@ export default function AIRiskAssessment({ selectedShipmentId = "CG-10490" }: { 
       })
       .catch((err) => console.error("AI Insight fetch error:", err))
       .finally(() => setLoading(false));
-  }, [selectedShipmentId]);
+  }, [activeShipmentId, liveTelemetry?.timestamp]);
 
-  const riskScore = aiData?.riskScore ?? 72;
-  const aiConfidence = aiData?.confidence ?? 94;
+  const liveRec = liveTelemetry?.recommendation;
+  const riskScore = liveRec?.riskScore ?? aiData?.riskScore ?? 72;
+  const aiConfidence = liveRec?.confidence ?? aiData?.confidence ?? 94;
 
   const confidence = useCountUp(aiConfidence, 1300, 500);
   const { label: scoreLabel, tone: scoreTone } = riskLabel(riskScore);
   const scoreStyles = toneStyles[scoreTone];
+
+  const motionLabel =
+    liveTelemetry?.motionStatus ||
+    liveRec?.motionStatus ||
+    aiData?.motionStatus ||
+    "Stationary";
+  const motionIsAlert = /shock|tilt|vibration|door/i.test(motionLabel);
 
   // Map backend telemetry parameters to signal cards
   const riskSignals = [
     {
       id: "temperature",
       label: "Temperature",
-      value: aiData?.tempDrift ?? "+32% drift",
-      detail: aiData?.tempDetail ?? "3.4°C above threshold",
+      value: liveRec?.tempDrift ?? aiData?.tempDrift ?? "+32% drift",
+      detail:
+        liveTelemetry?.temperature !== undefined
+          ? `${liveTelemetry.temperature}°C live sensor`
+          : (aiData?.tempDetail ?? "3.4°C above threshold"),
       icon: Thermometer,
       tone: (riskScore >= 70 ? "critical" : riskScore >= 40 ? "warning" : "safe") as const,
     },
     {
       id: "humidity",
       label: "Humidity",
-      value: aiData?.humidityStatus ?? "Unstable",
-      detail: "Fluctuating ±8% RH",
+      value: liveRec?.humidityStatus ?? aiData?.humidityStatus ?? "Unstable",
+      detail:
+        liveTelemetry?.humidity !== undefined
+          ? `${liveTelemetry.humidity}% RH live`
+          : "Fluctuating ±8% RH",
       icon: Droplets,
-      tone: "warning" as const,
+      tone: (liveRec?.humidityStatus === "Stable" || aiData?.humidityStatus === "Stable"
+        ? "safe"
+        : "warning") as const,
     },
     {
-      id: "route",
-      label: "Route Delay",
-      value: "+24 min",
-      detail: "Behind scheduled ETA",
-      icon: Clock,
-      tone: "warning" as const,
+      id: "motion",
+      label: "Motion Sensor (LIS3DH)",
+      value: motionLabel,
+      detail:
+        liveTelemetry?.motion?.magnitudeG !== undefined
+          ? `G-Force: ${liveTelemetry.motion.magnitudeG}g · Tilt: ${liveTelemetry.motion.tiltAngleDeg ?? 0}°`
+          : "Accelerometer & door monitor",
+      icon: Activity,
+      tone: (motionIsAlert ? "critical" : "safe") as const,
     },
   ];
 
@@ -319,7 +347,7 @@ export default function AIRiskAssessment({ selectedShipmentId = "CG-10490" }: { 
             </div>
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#8A8371]">
               <Radio className="h-3 w-3" strokeWidth={2.25} />
-              Shipment #{selectedShipmentId} · {timestamp}
+              Shipment #{activeShipmentId} · {timestamp}
             </span>
           </div>
 
@@ -422,11 +450,11 @@ export default function AIRiskAssessment({ selectedShipmentId = "CG-10490" }: { 
                     <Wrench className="relative h-4 w-4 text-[#1F7A4D]" strokeWidth={2.25} />
                   </span>
                   <span className="text-[14.5px] font-semibold leading-snug text-[#14231B]">
-                    {loading ? "Analyzing..." : (aiData?.action ?? "Inspect cooling system")}
+                    {loading ? "Analyzing..." : (liveRec?.recommendationMessage ?? aiData?.action ?? "Inspect cooling system")}
                   </span>
                 </div>
                 <p className="text-[13px] leading-relaxed text-[#5B5548]">
-                  {loading ? "Generating real-time risk reasoning..." : (aiData?.reasoning ?? "Temperature trend indicates increasing spoilage risk.")}
+                  {loading ? "Generating real-time risk reasoning..." : (liveRec?.reasoning ?? aiData?.reasoning ?? "Temperature trend indicates increasing spoilage risk.")}
                 </p>
               </motion.div>
 
@@ -452,15 +480,13 @@ export default function AIRiskAssessment({ selectedShipmentId = "CG-10490" }: { 
                 </div>
               </div>
 
-              <motion.button
-                type="button"
-                whileHover={{ x: 2, boxShadow: "0 10px 24px -10px rgba(20,35,27,0.35)" }}
-                whileTap={{ scale: 0.98 }}
+              <Link
+                to="/ai-insights"
                 className="group mt-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#14231B] px-4 py-2.5 text-[13px] font-semibold text-[#FAF7F0] transition-colors duration-200 hover:bg-[#1F7A4D]"
               >
                 View AI Insights
                 <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-              </motion.button>
+              </Link>
             </div>
           </div>
         </motion.div>

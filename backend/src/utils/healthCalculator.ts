@@ -1,3 +1,6 @@
+import { IMotionTelemetry } from '../models/Telemetry.js';
+import { IShipmentThresholds } from '../models/Shipment.js';
+
 export interface HealthResult {
   healthIndex: number;
   status: 'HEALTHY' | 'AT_RISK' | 'CRITICAL';
@@ -7,7 +10,8 @@ export interface HealthResult {
 export const calculateCargoHealth = (
   temp: number,
   humidity: number,
-  thresholds: { minTemp: number; maxTemp: number; maxHumidity: number }
+  thresholds: IShipmentThresholds,
+  motion?: Partial<IMotionTelemetry>
 ): HealthResult => {
   let penalty = 0;
 
@@ -19,6 +23,26 @@ export const calculateCargoHealth = (
 
   if (humidity > thresholds.maxHumidity) {
     penalty += (humidity - thresholds.maxHumidity) * 2;
+  }
+
+  if (motion) {
+    const maxShockG = thresholds.maxShockG ?? 2.5;
+    const maxVibration = thresholds.maxVibration ?? 1.2;
+    const maxTiltDeg = thresholds.maxTiltDeg ?? 25.0;
+
+    if (motion.doorOpen) {
+      penalty += 30;
+    }
+    if (motion.shockDetected || (motion.magnitudeG !== undefined && motion.magnitudeG >= maxShockG)) {
+      const excessG = Math.max(0.5, (motion.magnitudeG ?? maxShockG) - maxShockG + 1);
+      penalty += excessG * 25;
+    }
+    if (motion.vibrationLevel !== undefined && motion.vibrationLevel >= maxVibration) {
+      penalty += (motion.vibrationLevel - maxVibration + 0.5) * 18;
+    }
+    if (motion.tiltAngleDeg !== undefined && motion.tiltAngleDeg >= maxTiltDeg) {
+      penalty += Math.min(35, (motion.tiltAngleDeg - maxTiltDeg) * 1.2 + 12);
+    }
   }
 
   const healthIndex = Math.max(0, Math.min(100, Math.round(100 - penalty)));

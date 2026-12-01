@@ -39,7 +39,43 @@ const actions = [
   },
 ];
 
-export function AIRecommendation() {
+export function AIRecommendation({
+  actionPlan,
+  confidence,
+}: {
+  actionPlan?: Array<{
+    step: number;
+    title?: string;
+    action?: string;
+    description?: string;
+    urgency: string;
+    status: string;
+  }>;
+  confidence?: number;
+}) {
+  const displayActions =
+    actionPlan && actionPlan.length > 0
+      ? actionPlan.map((step, idx) => ({
+          icon: idx === 0 ? Thermometer : idx === 1 ? Wrench : MapPin,
+          title: step.title || step.action || `Action Step ${step.step}`,
+          description: step.description || `Status: ${step.status}`,
+          priority: step.urgency || "Recommended",
+          priorityClass:
+            step.urgency === "Immediate"
+              ? "text-red-500 bg-red-500/10"
+              : step.urgency === "High"
+                ? "text-orange-500 bg-orange-500/10"
+                : "text-violet-500 bg-violet-500/10",
+          iconClass:
+            idx === 0
+              ? "text-red-500 bg-red-500/10"
+              : idx === 1
+                ? "text-orange-500 bg-orange-500/10"
+                : "text-violet-500 bg-violet-500/10",
+        }))
+      : actions;
+  const confValue = Math.round(confidence ?? 91);
+
   return (
     <section className="border-b border-border">
       <div className="mx-auto max-w-7xl px-6 py-16 lg:px-8">
@@ -83,7 +119,7 @@ export function AIRecommendation() {
             </div>
 
             <div className="space-y-4">
-              {actions.map((action, index) => {
+              {displayActions.map((action, index) => {
                 const Icon = action.icon;
 
                 return (
@@ -203,12 +239,13 @@ export function AIRecommendation() {
             <div className="mt-auto pt-6">
               <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
                 <span>Recommendation confidence</span>
-                <span className="font-semibold text-foreground">91%</span>
+                <span className="font-semibold text-foreground">{confValue}%</span>
               </div>
 
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full w-[91%] rounded-full bg-emerald-500"
+                  className="h-full rounded-full bg-emerald-500"
+                  style={{ width: `${confValue}%` }}
                 />
               </div>
             </div>

@@ -8,7 +8,7 @@ class SocketService {
     this.io = new SocketIOServer(server, {
       cors: {
         origin: "*",
-        methods: ["GET", "POST"],
+        methods: ["GET", "POST", "PATCH"],
       },
     });
 
@@ -28,7 +28,6 @@ class SocketService {
     payload: Record<string, unknown>
   ): void {
     if (!this.io) {
-      console.warn("[Socket] Socket.IO not initialized");
       return;
     }
 
@@ -50,7 +49,6 @@ class SocketService {
     alert: unknown
   ): void {
     if (!this.io) {
-      console.warn("[Socket] Socket.IO not initialized");
       return;
     }
 
@@ -63,6 +61,47 @@ class SocketService {
 
     console.log(
       `[Socket] Alert emitted for shipment ${shipmentId}`
+    );
+  }
+
+  public emitMotionEvent(
+    shipmentId: string,
+    motionEvent: Record<string, unknown>
+  ): void {
+    if (!this.io) {
+      return;
+    }
+
+    const data = {
+      shipmentId,
+      ...motionEvent,
+    };
+
+    this.io.emit("motion_event", data);
+    this.io.emit(`motion:${shipmentId}`, data);
+
+    console.log(
+      `[Socket] Motion event emitted for shipment ${shipmentId}`
+    );
+  }
+
+  public emitAIRecommendation(
+    shipmentId: string,
+    recommendation: unknown
+  ): void {
+    if (!this.io) {
+      return;
+    }
+
+    this.io.emit("ai_recommendation", {
+      shipmentId,
+      recommendation,
+    });
+
+    this.io.emit(`recommendation:${shipmentId}`, recommendation);
+
+    console.log(
+      `[Socket] AI Recommendation emitted for shipment ${shipmentId}`
     );
   }
 }

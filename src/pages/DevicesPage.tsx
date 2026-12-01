@@ -749,7 +749,8 @@ export default function Devices() {
   });
 
   const fetchDevices = () => {
-    fetch("http://localhost:5000/api/v1/devices/overview")
+    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
+    fetch(`${apiBase}/api/v1/devices/overview`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP error status: ${res.status}`);
         return res.json();
@@ -774,7 +775,8 @@ export default function Devices() {
 
   const handleCreateDevice = (e: React.FormEvent) => {
     e.preventDefault();
-    fetch("http://localhost:5000/api/v1/devices", {
+    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
+    fetch(`${apiBase}/api/v1/devices`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(formData),
