@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { FileCheck2, MapPin, ShieldAlert, Thermometer, Timer, TrendingDown } from "lucide-react";
-import { PASSPORT, type RiskLevel } from "@/lib/ChillChain-data";
+import { PASSPORT, type RiskLevel } from "@/lib/chillchain-data";
 import { Counter, Reveal, Section, SectionHeading, TiltCard } from "./primitives";
 
 const dot: Record<RiskLevel, string> = {

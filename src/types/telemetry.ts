@@ -13,7 +13,7 @@
  * -> real backend) without touching consumers.
  */
 
-import type { Range, RiskLevel, TempPoint } from "@/lib/ChillChain-data";
+import type { Range, RiskLevel, TempPoint } from "@/lib/chillchain-data";
 
 export interface TelemetryFrame extends TempPoint {
   /** Shipment this frame belongs to, e.g. "CHL-001". */

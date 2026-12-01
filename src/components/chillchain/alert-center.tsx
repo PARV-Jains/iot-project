@@ -17,7 +17,7 @@ import {
 import {
   ALERTS,
   type RiskLevel,
-} from "@/lib/ChillChain-data";
+} from "@/lib/chillchain-data";
 
 import type {
   LiveAlertData,

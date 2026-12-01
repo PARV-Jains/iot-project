@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ROUTES, type RiskLevel } from "@/lib/ChillChain-data";
+import { ROUTES, type RiskLevel } from "@/lib/chillchain-data";
 import {
   LiveDot,
   Reveal,

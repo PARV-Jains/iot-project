@@ -26,7 +26,7 @@ import {
   type Range,
   type RiskLevel,
   type TempPoint,
-} from "@/lib/ChillChain-data";
+} from "@/lib/chillchain-data";
 import {
   computeTemperatureStats,
   RANGE_INTERVAL_MINUTES,

@@ -20,7 +20,7 @@ import {
   RISK_DISTRIBUTION,
   humiditySeries,
   temperatureSeries,
-} from "@/lib/ChillChain-data";
+} from "@/lib/chillchain-data";
 import { Reveal, Section, SectionHeading, useMounted } from "./primitives";
 
 const tooltipStyle = {

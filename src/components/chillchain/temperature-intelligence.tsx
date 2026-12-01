@@ -24,7 +24,7 @@ import {
   SHIPMENTS,
   temperatureSeries,
   type Range,
-} from "@/lib/ChillChain-data";
+} from "@/lib/chillchain-data";
 import {
   Counter,
   LevelPill,

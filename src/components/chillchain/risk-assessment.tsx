@@ -2,7 +2,7 @@
 import { motion, useInView } from "framer-motion";
 import { useRef } from "react";
 import { Brain, Clock, Gauge, HeartPulse, Sparkles, Wrench } from "lucide-react";
-import { AI_ASSESSMENT } from "@/lib/ChillChain-data";
+import { AI_ASSESSMENT } from "@/lib/chillchain-data";
 =======
 import { motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";

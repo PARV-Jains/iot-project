@@ -7,7 +7,7 @@ import {
 import {
   ROUTES,
   type RiskLevel,
-} from "@/lib/ChillChain-data";
+} from "@/lib/chillchain-data";
 
 const strokeFor: Record<RiskLevel, string> = {
   healthy: "#059669",

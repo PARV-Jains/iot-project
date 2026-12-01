@@ -3,7 +3,7 @@ import { socket } from "@/services/socket";
 import { io } from "socket.io-client";
 import { motion } from "framer-motion";
 
-import { KPIS } from "@/lib/ChillChain-data";
+import { KPIS } from "@/lib/chillchain-data";
 import { Counter } from "./primitives";
 
 const SOCKET_URL =

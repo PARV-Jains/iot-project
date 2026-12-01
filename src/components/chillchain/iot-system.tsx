@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { Brain, Cpu, LayoutDashboard, Server, Thermometer, Wifi } from "lucide-react";
-import { PIPELINE } from "@/lib/ChillChain-data";
+import { PIPELINE } from "@/lib/chillchain-data";
 import { LiveDot, Reveal, Section, SectionHeading } from "./primitives";
 
 const icons = [Thermometer, Cpu, Wifi, Server, Brain, LayoutDashboard];
