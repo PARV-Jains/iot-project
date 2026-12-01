@@ -28,7 +28,7 @@ const EMPTY_FORM: CreateShipmentData = {
 
 // Mirrors the base URL used by ShipmentsPage.tsx. If your creation endpoint
 // lives somewhere else, this is the only line you need to change.
-const API_BASE_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/v1`;
+const API_BASE_URL = `${(import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "")}/api/v1`;
 
 const REQUIRED_FIELDS: (keyof CreateShipmentData)[] = [
   "shipmentId",

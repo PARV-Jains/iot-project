@@ -90,7 +90,7 @@ export const DriverMapDashboard: React.FC = () => {
           // Call AI Backend for Road Hazard Predictions
           setIsLoadingAI(true);
           try {
-            const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+            const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, "");
             const response = await fetch(`${apiBase}/api/v1/ai/predict-route-hazards`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },

@@ -496,7 +496,7 @@ export default function StorageIntelligencePage() {
   });
 
   const fetchStorage = () => {
-    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
+    const apiBase = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
     fetch(`${apiBase}/api/v1/storage/overview`)
       .then((res) => res.json())
       .then((res) => {
@@ -524,7 +524,7 @@ export default function StorageIntelligencePage() {
 
   const handleCreateZone = (e) => {
     e.preventDefault();
-    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
+    const apiBase = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
     fetch(`${apiBase}/api/v1/storage/zones`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

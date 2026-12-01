@@ -7,7 +7,7 @@ import { KPIS } from "@/lib/chillchain-data";
 import { Counter } from "./primitives";
 
 const SOCKET_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000";
+  (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
 
 const SHIPMENT_ID = "CG-10490";
 

@@ -16,7 +16,7 @@ import {
 } from "../types/shipment";
 import { CreateShipmentCard } from "@/components/shipments/CreateShipmentCard";
 
-const SOCKET_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const SOCKET_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
 const API_BASE_URL = `${SOCKET_URL}/api/v1`;
 
 const riskWeight = { high: 3, medium: 2, low: 1 } as const;
